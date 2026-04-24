@@ -10,10 +10,13 @@ import { Button } from "@/components/ui/button";
 import { EmptyState, ErrorBox, Loading } from "@/components/ui/empty";
 import { Input } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
+import { Pagination } from "@/components/ui/pagination";
 import { TBody, TD, TH, THead, TR, Table } from "@/components/ui/table";
 import { ApiError, api } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 import type { Member, MemberCreate, MemberStatus } from "@/types/api";
+
+const PAGE_SIZE = 20;
 
 const STATUS_VARIANT: Record<MemberStatus, "success" | "warning" | "default"> = {
   active: "success",
@@ -24,13 +27,14 @@ const STATUS_VARIANT: Record<MemberStatus, "success" | "warning" | "default"> = 
 export default function MembersPage() {
   const qc = useQueryClient();
   const [search, setSearch] = useState("");
+  const [offset, setOffset] = useState(0);
   const [createOpen, setCreateOpen] = useState(false);
   const [editing, setEditing] = useState<Member | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
 
   const { data, isLoading, isError, error } = useQuery({
-    queryKey: ["members", { q: search }],
-    queryFn: () => api.listMembers({ q: search || undefined, limit: 100 }),
+    queryKey: ["members", { q: search, offset }],
+    queryFn: () => api.listMembers({ q: search || undefined, limit: PAGE_SIZE, offset }),
   });
 
   const invalidate = () => qc.invalidateQueries({ queryKey: ["members"] });
@@ -67,7 +71,7 @@ export default function MembersPage() {
         <Input
           placeholder="Search by name or email…"
           value={search}
-          onChange={(e) => setSearch(e.target.value)}
+          onChange={(e) => { setSearch(e.target.value); setOffset(0); }}
         />
       </div>
 
@@ -78,6 +82,7 @@ export default function MembersPage() {
       ) : !data?.items.length ? (
         <EmptyState message="No members yet. Add your first one above." />
       ) : (
+        <>
         <Table>
           <THead>
             <TR>
@@ -112,6 +117,13 @@ export default function MembersPage() {
             ))}
           </TBody>
         </Table>
+        <Pagination
+          total={data.total}
+          limit={PAGE_SIZE}
+          offset={offset}
+          onPageChange={setOffset}
+        />
+        </>
       )}
 
       <Modal open={createOpen} onClose={() => setCreateOpen(false)} title="Add member">

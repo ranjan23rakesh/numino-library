@@ -8,20 +8,26 @@ import { Button } from "@/components/ui/button";
 import { EmptyState, ErrorBox, Loading } from "@/components/ui/empty";
 import { Input } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
+import { Pagination } from "@/components/ui/pagination";
 import { TBody, TD, TH, THead, TR, Table } from "@/components/ui/table";
+import { useToast } from "@/components/ui/toast";
 import { ApiError, api } from "@/lib/api";
 import type { Book, BookCreate } from "@/types/api";
 
+const PAGE_SIZE = 20;
+
 export default function BooksPage() {
   const qc = useQueryClient();
+  const { toast } = useToast();
   const [search, setSearch] = useState("");
+  const [offset, setOffset] = useState(0);
   const [createOpen, setCreateOpen] = useState(false);
   const [editing, setEditing] = useState<Book | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
 
   const { data, isLoading, isError, error } = useQuery({
-    queryKey: ["books", { q: search }],
-    queryFn: () => api.listBooks({ q: search || undefined, limit: 100 }),
+    queryKey: ["books", { q: search, offset }],
+    queryFn: () => api.listBooks({ q: search || undefined, limit: PAGE_SIZE, offset }),
   });
 
   const invalidate = () => qc.invalidateQueries({ queryKey: ["books"] });
@@ -52,7 +58,7 @@ export default function BooksPage() {
     onSuccess: invalidate,
     onError: (e: unknown) => {
       const msg = e instanceof ApiError ? e.message : "Delete failed";
-      window.alert(msg);
+      toast(msg, "error");
     },
   });
 
@@ -73,7 +79,7 @@ export default function BooksPage() {
         <Input
           placeholder="Search by title, author, or ISBN…"
           value={search}
-          onChange={(e) => setSearch(e.target.value)}
+          onChange={(e) => { setSearch(e.target.value); setOffset(0); }}
         />
       </div>
 
@@ -84,6 +90,7 @@ export default function BooksPage() {
       ) : !data?.items.length ? (
         <EmptyState message="No books yet. Add your first one above." />
       ) : (
+        <>
         <Table>
           <THead>
             <TR>
@@ -127,6 +134,13 @@ export default function BooksPage() {
             ))}
           </TBody>
         </Table>
+        <Pagination
+          total={data.total}
+          limit={PAGE_SIZE}
+          offset={offset}
+          onPageChange={setOffset}
+        />
+        </>
       )}
 
       <Modal open={createOpen} onClose={() => setCreateOpen(false)} title="Add book">

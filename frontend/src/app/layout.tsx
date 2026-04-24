@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 import { Nav } from "@/components/layout/nav";
+import { ErrorBoundary } from "@/components/ui/error-boundary";
 import { Providers } from "@/lib/providers";
 
 import "./globals.css";
@@ -20,7 +21,9 @@ export default function RootLayout({
       <body>
         <Providers>
           <Nav />
-          <main className="mx-auto max-w-6xl px-6 py-8">{children}</main>
+          <main className="mx-auto max-w-6xl px-6 py-8">
+            <ErrorBoundary>{children}</ErrorBoundary>
+          </main>
         </Providers>
       </body>
     </html>

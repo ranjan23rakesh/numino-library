@@ -20,11 +20,24 @@ export function MemberForm({ initial, onSubmit, onCancel, submitting, error }: P
   const [phone, setPhone] = useState(initial?.phone ?? "");
   const [status, setStatus] = useState<MemberStatus>(initial?.status ?? "active");
 
+  const [validationError, setValidationError] = useState<string | null>(null);
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    const trimmedName = name.trim();
+    const trimmedEmail = email.trim();
+    if (!trimmedName) {
+      setValidationError("Name is required.");
+      return;
+    }
+    if (!trimmedEmail) {
+      setValidationError("Email is required.");
+      return;
+    }
+    setValidationError(null);
     await onSubmit({
-      name: name.trim(),
-      email: email.trim(),
+      name: trimmedName,
+      email: trimmedEmail,
       phone: phone.trim() || null,
       status,
     });
@@ -62,7 +75,9 @@ export function MemberForm({ initial, onSubmit, onCancel, submitting, error }: P
           <option value="inactive">Inactive</option>
         </Select>
       </div>
-      {error && <div className="text-sm text-red-600">{error}</div>}
+      {(validationError || error) && (
+        <div className="text-sm text-red-600">{validationError || error}</div>
+      )}
       <div className="flex justify-end gap-2">
         <Button type="button" variant="secondary" onClick={onCancel}>
           Cancel

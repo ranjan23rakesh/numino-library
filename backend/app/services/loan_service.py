@@ -1,3 +1,4 @@
+import logging
 from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import func, select
@@ -14,6 +15,8 @@ from app.models.book import Book
 from app.models.loan import Loan, LoanStatus
 from app.models.member import Member, MemberStatus
 from app.schemas.loan import LoanCreate
+
+logger = logging.getLogger(__name__)
 
 
 def borrow_book(db: Session, payload: LoanCreate) -> Loan:
@@ -35,11 +38,13 @@ def borrow_book(db: Session, payload: LoanCreate) -> Loan:
         raise NotFoundError(f"Member {payload.member_id} not found")
 
     if member.status != MemberStatus.ACTIVE:
+        logger.warning("Borrow rejected: member %d is %s", member.id, member.status.value)
         raise MemberInactiveError(
             f"Member {member.id} is {member.status.value} and cannot borrow books"
         )
 
     if book.available_copies <= 0:
+        logger.warning("Borrow rejected: book %d has no available copies", book.id)
         raise BookUnavailableError(f"Book {book.id} has no available copies")
 
     now = datetime.now(timezone.utc)
@@ -57,6 +62,7 @@ def borrow_book(db: Session, payload: LoanCreate) -> Loan:
     db.add(loan)
     db.commit()
     db.refresh(loan)
+    logger.info("Loan created: id=%d book=%d member=%d due=%s", loan.id, book.id, member.id, due_at)
     return loan
 
 
@@ -73,6 +79,7 @@ def return_loan(db: Session, loan_id: int) -> Loan:
         raise NotFoundError(f"Loan {loan_id} not found")
 
     if loan.status == LoanStatus.RETURNED:
+        logger.warning("Return rejected: loan %d already returned", loan_id)
         raise LoanAlreadyReturnedError(f"Loan {loan_id} was already returned")
 
     book = db.execute(
@@ -85,6 +92,7 @@ def return_loan(db: Session, loan_id: int) -> Loan:
 
     db.commit()
     db.refresh(loan)
+    logger.info("Loan returned: id=%d book=%d", loan_id, loan.book_id)
     return loan
 
 

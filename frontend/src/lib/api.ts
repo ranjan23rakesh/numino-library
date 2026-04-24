@@ -12,9 +12,7 @@ import type {
   MemberUpdate,
   Page,
 } from "@/types/api";
-
-const BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000/api/v1";
+import { API_BASE_URL, ENDPOINTS } from "@/lib/constants";
 
 export class ApiError extends Error {
   status: number;
@@ -49,7 +47,7 @@ async function request<T>(
   path: string,
   init: RequestInit = {},
 ): Promise<T> {
-  const res = await fetch(`${BASE_URL}${path}`, {
+  const res = await fetch(`${API_BASE_URL}${path}`, {
     ...init,
     headers: {
       "Content-Type": "application/json",
@@ -86,31 +84,31 @@ function qs(params: Record<string, unknown>): string {
 export const api = {
   // Books
   listBooks: (params: { q?: string; author?: string; available_only?: boolean; limit?: number; offset?: number } = {}) =>
-    request<Page<Book>>(`/books${qs(params)}`),
-  getBook: (id: number) => request<Book>(`/books/${id}`),
+    request<Page<Book>>(`${ENDPOINTS.books}${qs(params)}`),
+  getBook: (id: number) => request<Book>(ENDPOINTS.book(id)),
   createBook: (payload: BookCreate) =>
-    request<Book>("/books", { method: "POST", body: JSON.stringify(payload) }),
+    request<Book>(ENDPOINTS.books, { method: "POST", body: JSON.stringify(payload) }),
   updateBook: (id: number, payload: BookUpdate) =>
-    request<Book>(`/books/${id}`, { method: "PATCH", body: JSON.stringify(payload) }),
-  deleteBook: (id: number) => request<void>(`/books/${id}`, { method: "DELETE" }),
+    request<Book>(ENDPOINTS.book(id), { method: "PATCH", body: JSON.stringify(payload) }),
+  deleteBook: (id: number) => request<void>(ENDPOINTS.book(id), { method: "DELETE" }),
 
   // Members
   listMembers: (params: { q?: string; status?: MemberStatus; limit?: number; offset?: number } = {}) =>
-    request<Page<Member>>(`/members${qs(params)}`),
-  getMember: (id: number) => request<Member>(`/members/${id}`),
+    request<Page<Member>>(`${ENDPOINTS.members}${qs(params)}`),
+  getMember: (id: number) => request<Member>(ENDPOINTS.member(id)),
   createMember: (payload: MemberCreate) =>
-    request<Member>("/members", { method: "POST", body: JSON.stringify(payload) }),
+    request<Member>(ENDPOINTS.members, { method: "POST", body: JSON.stringify(payload) }),
   updateMember: (id: number, payload: MemberUpdate) =>
-    request<Member>(`/members/${id}`, { method: "PATCH", body: JSON.stringify(payload) }),
+    request<Member>(ENDPOINTS.member(id), { method: "PATCH", body: JSON.stringify(payload) }),
   listMemberLoans: (id: number, params: { status?: LoanStatus; limit?: number; offset?: number } = {}) =>
-    request<Page<Loan>>(`/members/${id}/loans${qs(params)}`),
+    request<Page<Loan>>(`${ENDPOINTS.memberLoans(id)}${qs(params)}`),
 
   // Loans
   listLoans: (params: { member_id?: number; book_id?: number; status?: LoanStatus; overdue?: boolean; limit?: number; offset?: number } = {}) =>
-    request<Page<Loan>>(`/loans${qs(params)}`),
-  getLoan: (id: number) => request<Loan>(`/loans/${id}`),
+    request<Page<Loan>>(`${ENDPOINTS.loans}${qs(params)}`),
+  getLoan: (id: number) => request<Loan>(ENDPOINTS.loan(id)),
   borrow: (payload: LoanCreate) =>
-    request<Loan>("/loans", { method: "POST", body: JSON.stringify(payload) }),
+    request<Loan>(ENDPOINTS.loans, { method: "POST", body: JSON.stringify(payload) }),
   returnLoan: (id: number) =>
-    request<Loan>(`/loans/${id}/return`, { method: "PATCH" }),
+    request<Loan>(ENDPOINTS.returnLoan(id), { method: "PATCH" }),
 };
