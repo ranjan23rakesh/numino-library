@@ -1,10 +1,15 @@
+import logging
+
 from sqlalchemy import func, or_, select
+from app.services.utils import escape_like
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.exceptions import DuplicateError, NotFoundError
 from app.models.member import Member, MemberStatus
 from app.schemas.member import MemberCreate, MemberUpdate
+
+logger = logging.getLogger(__name__)
 
 
 def create_member(db: Session, payload: MemberCreate) -> Member:
@@ -19,14 +24,17 @@ def create_member(db: Session, payload: MemberCreate) -> Member:
         db.commit()
     except IntegrityError as e:
         db.rollback()
+        logger.warning("Duplicate email on member create: %s", payload.email)
         raise DuplicateError("A member with this email already exists") from e
     db.refresh(member)
+    logger.info("Created member id=%d name=%r", member.id, member.name)
     return member
 
 
 def get_member(db: Session, member_id: int) -> Member:
     member = db.get(Member, member_id)
     if member is None:
+        logger.warning("Member %d not found", member_id)
         raise NotFoundError(f"Member {member_id} not found")
     return member
 
@@ -42,8 +50,11 @@ def list_members(
     count_stmt = select(func.count()).select_from(Member)
 
     if q:
-        like = f"%{q}%"
-        clause = or_(Member.name.ilike(like), Member.email.ilike(like))
+        like = f"%{escape_like(q)}%"
+        clause = or_(
+            Member.name.ilike(like, escape="\\"),
+            Member.email.ilike(like, escape="\\"),
+        )
         stmt = stmt.where(clause)
         count_stmt = count_stmt.where(clause)
     if status is not None:
@@ -65,6 +76,8 @@ def update_member(db: Session, member_id: int, payload: MemberUpdate) -> Member:
         db.commit()
     except IntegrityError as e:
         db.rollback()
+        logger.warning("Duplicate email on member update: member_id=%d", member_id)
         raise DuplicateError("A member with this email already exists") from e
     db.refresh(member)
+    logger.info("Updated member id=%d", member.id)
     return member

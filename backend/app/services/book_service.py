@@ -1,4 +1,7 @@
+import logging
+
 from sqlalchemy import func, or_, select
+from app.services.utils import escape_like
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -6,6 +9,8 @@ from app.core.exceptions import BookHasActiveLoansError, DuplicateError, NotFoun
 from app.models.book import Book
 from app.models.loan import Loan, LoanStatus
 from app.schemas.book import BookCreate, BookUpdate
+
+logger = logging.getLogger(__name__)
 
 
 def create_book(db: Session, payload: BookCreate) -> Book:
@@ -22,14 +27,17 @@ def create_book(db: Session, payload: BookCreate) -> Book:
         db.commit()
     except IntegrityError as e:
         db.rollback()
+        logger.warning("Duplicate ISBN on book create: %s", payload.isbn)
         raise DuplicateError("A book with this ISBN already exists") from e
     db.refresh(book)
+    logger.info("Created book id=%d title=%r", book.id, book.title)
     return book
 
 
 def get_book(db: Session, book_id: int) -> Book:
     book = db.get(Book, book_id)
     if book is None:
+        logger.warning("Book %d not found", book_id)
         raise NotFoundError(f"Book {book_id} not found")
     return book
 
@@ -46,14 +54,18 @@ def list_books(
     count_stmt = select(func.count()).select_from(Book)
 
     if q:
-        like = f"%{q}%"
-        clause = or_(Book.title.ilike(like), Book.author.ilike(like), Book.isbn.ilike(like))
+        like = f"%{escape_like(q)}%"
+        clause = or_(
+            Book.title.ilike(like, escape="\\"),
+            Book.author.ilike(like, escape="\\"),
+            Book.isbn.ilike(like, escape="\\"),
+        )
         stmt = stmt.where(clause)
         count_stmt = count_stmt.where(clause)
     if author:
-        like = f"%{author}%"
-        stmt = stmt.where(Book.author.ilike(like))
-        count_stmt = count_stmt.where(Book.author.ilike(like))
+        like = f"%{escape_like(author)}%"
+        stmt = stmt.where(Book.author.ilike(like, escape="\\"))
+        count_stmt = count_stmt.where(Book.author.ilike(like, escape="\\"))
     if available_only:
         stmt = stmt.where(Book.available_copies > 0)
         count_stmt = count_stmt.where(Book.available_copies > 0)
@@ -86,8 +98,10 @@ def update_book(db: Session, book_id: int, payload: BookUpdate) -> Book:
         db.commit()
     except IntegrityError as e:
         db.rollback()
+        logger.warning("Duplicate ISBN on book update: book_id=%d", book_id)
         raise DuplicateError("A book with this ISBN already exists") from e
     db.refresh(book)
+    logger.info("Updated book id=%d", book.id)
     return book
 
 
@@ -104,3 +118,4 @@ def delete_book(db: Session, book_id: int) -> None:
         )
     db.delete(book)
     db.commit()
+    logger.info("Deleted book id=%d", book_id)

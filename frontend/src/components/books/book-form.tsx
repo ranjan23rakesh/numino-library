@@ -25,14 +25,28 @@ export function BookForm({ initial, onSubmit, onCancel, submitting, error }: Pro
     String(initial?.total_copies ?? 1),
   );
 
+  const [validationError, setValidationError] = useState<string | null>(null);
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    const trimmedTitle = title.trim();
+    const trimmedAuthor = author.trim();
+    if (!trimmedTitle || !trimmedAuthor) {
+      setValidationError("Title and author are required.");
+      return;
+    }
+    const copies = Number(totalCopies);
+    if (!Number.isFinite(copies) || copies < 0) {
+      setValidationError("Total copies must be a non-negative number.");
+      return;
+    }
+    setValidationError(null);
     await onSubmit({
-      title: title.trim(),
-      author: author.trim(),
+      title: trimmedTitle,
+      author: trimmedAuthor,
       isbn: isbn.trim() || null,
       published_year: publishedYear ? Number(publishedYear) : null,
-      total_copies: Number(totalCopies),
+      total_copies: copies,
     });
   };
 
@@ -72,7 +86,9 @@ export function BookForm({ initial, onSubmit, onCancel, submitting, error }: Pro
           required
         />
       </div>
-      {error && <div className="text-sm text-red-600">{error}</div>}
+      {(validationError || error) && (
+        <div className="text-sm text-red-600">{validationError || error}</div>
+      )}
       <div className="flex justify-end gap-2">
         <Button type="button" variant="secondary" onClick={onCancel}>
           Cancel

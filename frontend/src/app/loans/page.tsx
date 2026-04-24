@@ -8,10 +8,14 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { EmptyState, ErrorBox, Loading } from "@/components/ui/empty";
 import { Modal } from "@/components/ui/modal";
+import { Pagination } from "@/components/ui/pagination";
 import { TBody, TD, TH, THead, TR, Table } from "@/components/ui/table";
+import { useToast } from "@/components/ui/toast";
 import { ApiError, api } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
 import type { Loan, LoanCreate, LoanStatus } from "@/types/api";
+
+const PAGE_SIZE = 20;
 
 type Tab = "active" | "overdue" | "returned" | "all";
 
@@ -44,14 +48,16 @@ function queryForTab(tab: Tab): { status?: LoanStatus; overdue?: boolean } {
 
 export default function LoansPage() {
   const qc = useQueryClient();
+  const { toast } = useToast();
   const [tab, setTab] = useState<Tab>("active");
+  const [offset, setOffset] = useState(0);
   const [borrowOpen, setBorrowOpen] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
   const params = queryForTab(tab);
   const { data, isLoading, isError, error } = useQuery({
-    queryKey: ["loans", params],
-    queryFn: () => api.listLoans({ ...params, limit: 100 }),
+    queryKey: ["loans", params, offset],
+    queryFn: () => api.listLoans({ ...params, limit: PAGE_SIZE, offset }),
   });
 
   const invalidate = () => qc.invalidateQueries({ queryKey: ["loans"] });
@@ -75,7 +81,7 @@ export default function LoansPage() {
     },
     onError: (e: unknown) => {
       const msg = e instanceof ApiError ? e.message : "Return failed";
-      window.alert(msg);
+      toast(msg, "error");
     },
   });
 
@@ -90,7 +96,7 @@ export default function LoansPage() {
         {TABS.map((t) => (
           <button
             key={t.id}
-            onClick={() => setTab(t.id)}
+            onClick={() => { setTab(t.id); setOffset(0); }}
             className={`px-4 py-2 text-sm font-medium transition-colors ${
               tab === t.id
                 ? "border-b-2 border-brand-600 text-brand-700"
@@ -109,6 +115,7 @@ export default function LoansPage() {
       ) : !data?.items.length ? (
         <EmptyState message="No loans in this view." />
       ) : (
+        <>
         <Table>
           <THead>
             <TR>
@@ -145,6 +152,13 @@ export default function LoansPage() {
             ))}
           </TBody>
         </Table>
+        <Pagination
+          total={data.total}
+          limit={PAGE_SIZE}
+          offset={offset}
+          onPageChange={setOffset}
+        />
+        </>
       )}
 
       <Modal open={borrowOpen} onClose={() => setBorrowOpen(false)} title="New loan">
